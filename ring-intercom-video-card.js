@@ -69,6 +69,7 @@ const TRANSLATIONS = {
     ptt_tap: 'PULSA PARA HABLAR',
     ptt_tap_stop: 'PULSA PARA PARAR',
     audio_unblock: 'Pulsa para activar el audio',
+    in_use_elsewhere: 'En uso en otro sitio (hay otra vista en directo abierta)',
     audio_only_title: 'Intercomunicador de audio',
     audio_only_hint: 'Este dispositivo no tiene camara',
     // Editor labels
@@ -117,6 +118,7 @@ const TRANSLATIONS = {
     ptt_tap: 'TAP TO TALK',
     ptt_tap_stop: 'TAP TO STOP',
     audio_unblock: 'Tap to enable audio',
+    in_use_elsewhere: 'In use elsewhere (another live view is open)',
     audio_only_title: 'Audio intercom',
     audio_only_hint: 'This device has no camera',
     editor_camera_label: 'Camera entity (required)',
@@ -164,6 +166,7 @@ const TRANSLATIONS = {
     ptt_tap: 'TOCA PER PARLAR',
     ptt_tap_stop: 'TOCA PER ATURAR',
     audio_unblock: "Prem per activar l'audio",
+    in_use_elsewhere: 'En us en un altre lloc (hi ha una altra vista en directe oberta)',
     audio_only_title: "Intercomunicador d'audio",
     audio_only_hint: 'Aquest dispositiu no te camera',
     editor_camera_label: 'Entitat camera (requerit)',
@@ -211,6 +214,7 @@ const TRANSLATIONS = {
     ptt_tap: 'APPUYER POUR PARLER',
     ptt_tap_stop: 'APPUYER POUR ARRÊTER',
     audio_unblock: 'Toucher pour activer le son',
+    in_use_elsewhere: 'Deja utilise ailleurs (une autre vue en direct est ouverte)',
     audio_only_title: 'Interphone audio',
     audio_only_hint: 'Cet appareil n\'a pas de caméra',
     editor_camera_label: 'Entité caméra (requis)',
@@ -829,9 +833,35 @@ class RingIntercomVideoCard extends HTMLElement {
     if (this._appMic) this._setPttLabel('ptt_tap');
   }
 
+  // The backend's `binary_sensor.<device>_live_session` is on while any client
+  // holds a live view. It is optional: older backends and the 0.6 beta line do
+  // not create it, and then the guard simply does nothing. It is only read
+  // BEFORE this card opens its own session; once connected, the sensor being on
+  // is our own call.
+  _liveSessionEntity() {
+    const cfg = this._config || {};
+    if (cfg.live_session_guard === false) return null;
+    if (cfg.live_session_entity) return cfg.live_session_entity;
+    const m = /^camera\.(.+?)(?:_camera)?$/.exec(cfg.entity || '');
+    return m ? `binary_sensor.${m[1]}_live_session` : null;
+  }
+
+  _liveSessionBusy() {
+    const id = this._liveSessionEntity();
+    const st = id && this._hass && this._hass.states && this._hass.states[id];
+    return !!st && st.state === 'on';
+  }
+
   async _connect() {
     const T = (key) => t(this._lang, key);
     if (this._connecting || this._connected) return;
+    // Ring has a single capture path per intercom. If something else already
+    // holds a live view (the HA app's native call, another dashboard), a second
+    // session would break the first one, so stay out of the way.
+    if (this._liveSessionBusy()) {
+      this._status(T('in_use_elsewhere'));
+      return;
+    }
     this._connecting = true;
     this._refreshAudioOnly();
     this._hideAudioUnblock();

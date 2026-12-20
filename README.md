@@ -169,6 +169,8 @@ The visual editor covers the typical cases, but here's the full schema for refer
 | `open_door_action.data` | object | — | Additional service data |
 | `language` | string | ❌ No | Force UI language: `es`, `en`, `ca`, `fr`. If omitted, follows Home Assistant's language. |
 | `video_max_height` | string | ❌ No | Caps the video height with any CSS length (`px`, `vh`, `%`...). When set, the video uses `object-fit: contain` so it never deforms. If omitted, the video keeps its default size (no limit) — existing configs are unaffected. |
+| `live_session_guard` | boolean | ❌ No | Defaults to `true`. Before picking up, the card checks `binary_sensor.<device>_live_session` (derived from the camera entity). If it is `on`, another client already holds the intercom's single live view, so the card shows "In use elsewhere" instead of opening a second session. Does nothing when the sensor does not exist. Set `false` to turn it off. |
+| `live_session_entity` | string | ❌ No | Use this binary sensor instead of the derived `binary_sensor.<device>_live_session`. |
 
 ### 🔓 Which service each entity gets
 
